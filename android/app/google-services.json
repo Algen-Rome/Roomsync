@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "267850937311",
+    "project_id": "roomsync-ca1f7",
+    "storage_bucket": "roomsync-ca1f7.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:267850937311:android:142d109f2592a7082f8a6a",
+        "android_client_info": {
+          "package_name": "com.example.roomsync"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAoKFYo9M1FekA7J7SkqQJZ2dHGhUVy1lw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
