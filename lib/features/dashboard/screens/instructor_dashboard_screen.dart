@@ -5,6 +5,7 @@ import 'instructor_booking_screens.dart';
 import 'profile_sub_screens.dart';
 import 'add_room_screen.dart';
 import 'profile_avatar.dart';
+import '../../auth/screens/login_screen.dart';
 
 class InstructorDashboardScreen extends StatefulWidget {
   const InstructorDashboardScreen({super.key});
@@ -830,7 +831,14 @@ class _InstructorDashboardScreenState extends State<InstructorDashboardScreen> {
                     ),
                   ),
                   trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () => showLogoutConfirmationDialog(context),
+                  onTap: () async {
+                    await FirebaseAuth.instance.signOut();
+                    if (!mounted) return;
+                    Navigator.of(context).pushAndRemoveUntil(
+                      MaterialPageRoute(builder: (_) => const LoginScreen()),
+                      (route) => false,
+                    );
+                  },
                 ),
               ],
             ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'add_room_screen.dart';
+import '../../auth/screens/login_screen.dart';
 import 'profile_avatar.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
@@ -637,8 +638,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               onPressed: () async {
                 await FirebaseAuth.instance.signOut();
                 if (!mounted) return;
-                Navigator.of(context).popUntil((route) => route.isFirst);
+                Navigator.of(context).pushAndRemoveUntil(
+                  MaterialPageRoute(builder: (_) => const LoginScreen()),
+                  (route) => false,
+                );
               },
+
               style: OutlinedButton.styleFrom(
                 foregroundColor: const Color(0xFFB91C1C),
                 side: const BorderSide(color: Color(0xFFFCA5A5)),

@@ -9,6 +9,7 @@ import 'notifications_screen.dart';
 import 'student_profile_screen.dart';
 import 'instructor_dashboard_screen.dart';
 import 'admin_dashboard_screen.dart';
+import '../../auth/screens/login_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -22,18 +23,28 @@ class _DashboardScreenState extends State<DashboardScreen> {
   String _searchQuery = '';
   String _filterBuilding = 'All';
   int _selectedNavIndex = 0;
+  Future<DocumentSnapshot>? _userDocFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    final user = FirebaseAuth.instance.currentUser;
+    if (user != null) {
+      _userDocFuture = FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .get();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final user = FirebaseAuth.instance.currentUser;
     final bool isGuest = user == null;
 
-    if (!isGuest) {
+    if (!isGuest && _userDocFuture != null) {
       return FutureBuilder<DocumentSnapshot>(
-        future: FirebaseFirestore.instance
-            .collection('users')
-            .doc(user.uid)
-            .get(),
+        future: _userDocFuture,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Scaffold(
@@ -205,7 +216,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ),
                 const SizedBox(width: 10),
                 GestureDetector(
-                  onTap: () => Navigator.pop(context),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const LoginScreen()),
+                  ),
                   child: const Text(
                     'Log in',
                     style: TextStyle(
