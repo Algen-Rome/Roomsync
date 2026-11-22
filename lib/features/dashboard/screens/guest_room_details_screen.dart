@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../../auth/screens/login_screen.dart';
+import 'directions_screen.dart';
+import 'notified_confirmation_screen.dart';
 
 class GuestRoomDetailsScreen extends StatelessWidget {
   final Map<String, dynamic> room;
@@ -350,16 +352,17 @@ class GuestRoomDetailsScreen extends StatelessWidget {
                           if (isGuest) {
                             _showLoginRequiredDialog(context);
                           } else {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  'Alert enabled for ${room['name']}!',
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => NotifiedConfirmationScreen(
+                                  roomName: room['name'] as String,
                                 ),
-                                backgroundColor: const Color(0xFF047857),
                               ),
                             );
                           }
                         },
+
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFFE8EBF7),
                           foregroundColor: const Color(0xFF243EA8),
@@ -397,7 +400,15 @@ class GuestRoomDetailsScreen extends StatelessWidget {
                     child: SizedBox(
                       height: 60,
                       child: ElevatedButton(
-                        onPressed: () => _showDirectionsSheet(context),
+                        onPressed: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => DirectionsScreen(room: room),
+                            ),
+                          );
+                        },
+
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFF243EA8),
                           foregroundColor: Colors.white,

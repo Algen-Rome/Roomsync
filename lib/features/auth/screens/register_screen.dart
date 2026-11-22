@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../data/services/auth_service.dart';
-import '../../dashboard/screens/dashboard_screen.dart';
 import 'verify_email_screen.dart';
 
 class RegisterScreen extends StatefulWidget {

@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import '../../auth/screens/login_screen.dart';
-import '../../auth/screens/welcome_screen.dart';
-import 'guest_filter_screen.dart';
-import 'guest_room_details_screen.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'room_details_screen.dart';
+import 'find_room_screen.dart';
+import 'search_results_screen.dart';
+import 'my_schedule_screen.dart';
+import 'notifications_screen.dart';
+import 'student_profile_screen.dart';
+import 'instructor_dashboard_screen.dart';
+import 'admin_dashboard_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -13,558 +18,603 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
-  String _selectedFloor = 'All Rooms';
-  String _selectedBuilding = 'Main';
-  String? _selectedCapacity;
-  bool _availableOnly = false;
-  bool _hasProjector = false;
+  String _selectedFloor = 'All';
   String _searchQuery = '';
-
-  final List<String> _floors = ['All Rooms', 'Ground', '2nd flr'];
-
-  final List<Map<String, dynamic>> _rooms = [
-    {
-      'code': '201',
-      'name': 'Room 201',
-      'subtitle': 'Lecture · 40 seats',
-      'building': 'Main',
-      'floor': '2nd flr',
-      'seats': 40,
-      'type': 'Lecture',
-      'hasProjector': true,
-      'isAvailable': true,
-    },
-    {
-      'code': '202',
-      'name': 'Room 202',
-      'subtitle': 'Free at 2:30 PM',
-      'building': 'Main',
-      'floor': '2nd flr',
-      'seats': 35,
-      'type': 'Lecture',
-      'hasProjector': true,
-      'isAvailable': false,
-    },
-    {
-      'code': 'Lab1',
-      'name': 'Computer Lab 1',
-      'subtitle': '30 seats',
-      'building': 'Main',
-      'floor': 'Ground',
-      'seats': 30,
-      'type': 'Lab',
-      'hasProjector': true,
-      'isAvailable': true,
-    },
-    {
-      'code': '101',
-      'name': 'Room 101',
-      'subtitle': 'Lecture · 18 seats',
-      'building': 'Main',
-      'floor': 'Ground',
-      'seats': 18,
-      'type': 'Lecture',
-      'hasProjector': false,
-      'isAvailable': true,
-    },
-    {
-      'code': 'E201',
-      'name': 'Engr Room 201',
-      'subtitle': 'Lecture · 45 seats',
-      'building': 'Engineering',
-      'floor': '2nd flr',
-      'seats': 45,
-      'type': 'Lecture',
-      'hasProjector': true,
-      'isAvailable': true,
-    },
-    {
-      'code': 'L301',
-      'name': 'Study Room 301',
-      'subtitle': 'Discussion · 12 seats',
-      'building': 'Library',
-      'floor': '2nd flr',
-      'seats': 12,
-      'type': 'Study',
-      'hasProjector': true,
-      'isAvailable': true,
-    },
-  ];
-  List<Map<String, dynamic>> get _filteredRooms {
-    return _rooms.where((room) {
-      if (room['building'] != _selectedBuilding) return false;
-      if (_selectedFloor != 'All Rooms' && room['floor'] != _selectedFloor) {
-        return false;
-      }
-      if (_searchQuery.isNotEmpty) {
-        final q = _searchQuery.toLowerCase();
-        final name = (room['name'] as String).toLowerCase();
-        final code = (room['code'] as String).toLowerCase();
-        if (!name.contains(q) && !code.contains(q)) return false;
-      }
-      if (_selectedCapacity != null) {
-        final int seats = room['seats'] as int;
-        if (_selectedCapacity == '10-20' && (seats < 10 || seats > 20)) {
-          return false;
-        }
-        if (_selectedCapacity == '20-40' && (seats < 20 || seats > 40)) {
-          return false;
-        }
-        if (_selectedCapacity == '40+' && seats <= 40) return false;
-      }
-      if (_availableOnly && !(room['isAvailable'] as bool)) return false;
-      if (_hasProjector && !(room['hasProjector'] as bool)) return false;
-      return true;
-    }).toList();
-  }
-
-  int get _availableCount =>
-      _filteredRooms.where((r) => r['isAvailable'] == true).length;
-
-  String get _buildingDisplayName {
-    if (_selectedBuilding == 'Main') return 'Orchid Main Building';
-    return '$_selectedBuilding Building';
-  }
-
-  Future<void> _openFilterScreen() async {
-    final result = await Navigator.push<Map<String, dynamic>>(
-      context,
-      MaterialPageRoute(
-        builder: (_) => GuestFilterScreen(
-          allRooms: _rooms,
-          initialBuilding: _selectedBuilding,
-          initialCapacity: _selectedCapacity,
-          initialAvailableOnly: _availableOnly,
-          initialHasProjector: _hasProjector,
-        ),
-      ),
-    );
-
-    if (result != null) {
-      setState(() {
-        _selectedBuilding = result['building'] ?? _selectedBuilding;
-        _selectedCapacity = result['capacity'];
-        _availableOnly = result['availableOnly'] ?? false;
-        _hasProjector = result['hasProjector'] ?? false;
-        _searchQuery = result['query'] ?? '';
-      });
-    }
-  }
-
-  void _clearFiltersAndReopen() {
-    setState(() {
-      _selectedBuilding = 'Main';
-      _selectedFloor = 'All Rooms';
-      _selectedCapacity = null;
-      _availableOnly = false;
-      _hasProjector = false;
-      _searchQuery = '';
-    });
-    _openFilterScreen();
-  }
+  String _filterBuilding = 'All';
+  int _selectedNavIndex = 0;
 
   @override
   Widget build(BuildContext context) {
     final user = FirebaseAuth.instance.currentUser;
     final bool isGuest = user == null;
 
-    return Scaffold(
-      backgroundColor: const Color(0xFFF9FAFB),
-      body: SafeArea(
-        child: Column(
-          children: [
-            // Top Header Bar
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20.0, 16.0, 20.0, 12.0),
-              child: Row(
-                children: [
-                  const Icon(Icons.diamond, color: Color(0xFF243EA8), size: 22),
-                  const SizedBox(width: 8),
-                  const Text(
-                    'RoomSync',
+    if (!isGuest) {
+      return FutureBuilder<DocumentSnapshot>(
+        future: FirebaseFirestore.instance
+            .collection('users')
+            .doc(user.uid)
+            .get(),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Scaffold(
+              backgroundColor: Colors.white,
+              body: Center(
+                child: CircularProgressIndicator(color: Color(0xFF243EA8)),
+              ),
+            );
+          }
+          final data = snapshot.data?.data() as Map<String, dynamic>?;
+          if (data?['isArchived'] == true) {
+            FirebaseAuth.instance.signOut();
+            return Scaffold(
+              backgroundColor: Colors.white,
+              body: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24.0),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text(
+                        'Your account has been archived by an administrator.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      ElevatedButton(
+                        onPressed: () => Navigator.of(
+                          context,
+                        ).popUntil((route) => route.isFirst),
+                        child: const Text('Back to Login'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          }
+          if (data?['role'] == 'Admin') {
+            return const AdminDashboardScreen();
+          }
+          if (data?['role'] == 'Instructor') {
+            return const InstructorDashboardScreen();
+          }
+          return _buildStudentOrGuestScaffold(context, isGuest: false);
+        },
+      );
+    }
+
+    return _buildStudentOrGuestScaffold(context, isGuest: true);
+  }
+
+  Widget _buildStudentOrGuestScaffold(
+    BuildContext context, {
+    required bool isGuest,
+  }) {
+    return StreamBuilder<QuerySnapshot>(
+      stream: FirebaseFirestore.instance.collection('rooms').snapshots(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting &&
+            !snapshot.hasData) {
+          return const Scaffold(
+            backgroundColor: Colors.white,
+            body: Center(
+              child: CircularProgressIndicator(color: Color(0xFF243EA8)),
+            ),
+          );
+        }
+
+        final liveRooms = snapshot.hasData
+            ? snapshot.data!.docs
+                  .map((doc) => doc.data() as Map<String, dynamic>)
+                  .toList()
+            : <Map<String, dynamic>>[];
+
+        final filteredRooms = liveRooms.where((room) {
+          final floor = '${room['floor'] ?? ''}';
+          final building = '${room['building'] ?? ''}';
+          final name = '${room['name'] ?? ''}';
+          final code = '${room['code'] ?? ''}';
+
+          final matchesFloor =
+              _selectedFloor == 'All' || floor == _selectedFloor;
+          final matchesBuilding =
+              _filterBuilding == 'All' || building == _filterBuilding;
+          final matchesSearch =
+              _searchQuery.isEmpty ||
+              name.toLowerCase().contains(_searchQuery.toLowerCase()) ||
+              building.toLowerCase().contains(_searchQuery.toLowerCase()) ||
+              code.toLowerCase().contains(_searchQuery.toLowerCase());
+
+          return matchesFloor && matchesBuilding && matchesSearch;
+        }).toList();
+
+        return Scaffold(
+          backgroundColor: Colors.white,
+          body: SafeArea(
+            child: !isGuest && _selectedNavIndex == 1
+                ? SearchResultsScreen(allRooms: liveRooms)
+                : !isGuest && _selectedNavIndex == 2
+                ? const MyScheduleScreen()
+                : !isGuest && _selectedNavIndex == 3
+                ? StudentProfileScreen(allRooms: liveRooms)
+                : _buildHomeBody(
+                    context,
+                    isGuest: isGuest,
+                    liveRooms: liveRooms,
+                    filteredRooms: filteredRooms,
+                  ),
+          ),
+          bottomNavigationBar: isGuest ? null : _buildStudentBottomNav(),
+        );
+      },
+    );
+  }
+
+  Widget _buildHomeBody(
+    BuildContext context, {
+    required bool isGuest,
+    required List<Map<String, dynamic>> liveRooms,
+    required List<Map<String, dynamic>> filteredRooms,
+  }) {
+    final dynamicFloors = <String>{
+      'All',
+      ...liveRooms
+          .map((r) => '${r['floor'] ?? ''}'.trim())
+          .where((f) => f.isNotEmpty),
+    }.toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20.0, 16.0, 20.0, 12.0),
+          child: Row(
+            children: [
+              const Icon(Icons.diamond, color: Color(0xFF243EA8), size: 22),
+              const SizedBox(width: 8),
+              const Text(
+                'RoomSync',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF243EA8),
+                ),
+              ),
+              const Spacer(),
+              if (isGuest) ...[
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFECEEFE),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: const Text(
+                    'Guest Mode',
                     style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
                       color: Color(0xFF243EA8),
                     ),
                   ),
-                  const Spacer(),
-                  if (!isGuest)
-                    IconButton(
-                      icon: const Icon(
-                        Icons.logout_rounded,
-                        color: Color(0xFF4B5563),
-                        size: 22,
-                      ),
-                      tooltip: 'Log out',
-                      onPressed: () async {
-                        await FirebaseAuth.instance.signOut();
-                        if (!context.mounted) return;
-                        Navigator.pushAndRemoveUntil(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => const WelcomeScreen(),
-                          ),
-                          (route) => false,
-                        );
-                      },
-                    )
-                  else
-                    GestureDetector(
-                      onTap: () {
-                        Navigator.pushReplacement(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => const WelcomeScreen(),
-                          ),
-                        );
-                      },
-                      child: Container(
-                        width: 34,
-                        height: 34,
-                        decoration: const BoxDecoration(
-                          color: Color(0xFFFDE68A),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.person_outline,
-                          size: 18,
-                          color: Color(0xFF92400E),
-                        ),
-                      ),
+                ),
+                const SizedBox(width: 10),
+                GestureDetector(
+                  onTap: () => Navigator.pop(context),
+                  child: const Text(
+                    'Log in',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF243EA8),
                     ),
-                ],
-              ),
-            ),
-
-            // Conditional Empty State vs. Active Room Directory
-            if (_filteredRooms.isEmpty) ...[
+                  ),
+                ),
+              ] else ...[
+                IconButton(
+                  icon: const Icon(
+                    Icons.notifications_none_rounded,
+                    color: Color(0xFF111827),
+                  ),
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            NotificationsScreen(allRooms: liveRooms),
+                      ),
+                    );
+                  },
+                ),
+                GestureDetector(
+                  onTap: () => setState(() => _selectedNavIndex = 3),
+                  child: Container(
+                    width: 34,
+                    height: 34,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFFDE68A),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.person_outline,
+                      size: 18,
+                      color: Color(0xFF92400E),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20.0),
+          child: Row(
+            children: [
               Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24.0),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                child: Container(
+                  height: 46,
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEEF0F6),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
                     children: [
-                      Container(
-                        width: 96,
-                        height: 96,
-                        decoration: const BoxDecoration(
-                          color: Color(0xFFECEEFE),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.search_rounded,
-                          size: 36,
-                          color: Color(0xFF243EA8),
-                        ),
+                      const Icon(
+                        Icons.search,
+                        color: Color(0xFF6B7280),
+                        size: 20,
                       ),
-                      const SizedBox(height: 24),
-                      const Text(
-                        'No rooms found',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF111827),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      const Text(
-                        'Try a different building or capacity.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: Color(0xFF6B7280),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextField(
+                          onChanged: (val) =>
+                              setState(() => _searchQuery = val),
+                          decoration: const InputDecoration(
+                            hintText: 'Search room or building',
+                            hintStyle: TextStyle(
+                              fontSize: 14,
+                              color: Color(0xFF6B7280),
+                            ),
+                            border: InputBorder.none,
+                            isDense: true,
+                          ),
                         ),
                       ),
                     ],
                   ),
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20.0, 8.0, 20.0, 16.0),
-                child: SizedBox(
-                  width: double.infinity,
-                  height: 52,
-                  child: ElevatedButton(
-                    onPressed: _clearFiltersAndReopen,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF243EA8),
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+              const SizedBox(width: 10),
+              GestureDetector(
+                onTap: () async {
+                  final result = await Navigator.push<Map<String, String>>(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => FindRoomScreen(
+                        initialBuilding: _filterBuilding,
+                        initialFloor: _selectedFloor,
                       ),
                     ),
-                    child: const Text(
-                      'Clear filters',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+                  );
+                  if (result != null) {
+                    setState(() {
+                      _filterBuilding = result['building'] ?? 'All';
+                      _selectedFloor = result['floor'] ?? 'All';
+                    });
+                  }
+                },
+                child: Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF243EA8),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(
+                    Icons.tune_rounded,
+                    color: Colors.white,
+                    size: 20,
                   ),
                 ),
               ),
-            ] else ...[
-              // Interactive Building & Room Search Bar Pill
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20.0),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20.0),
+          child: Text(
+            isGuest ? 'Available rooms' : 'Rooms right now',
+            style: const TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              color: Color(0xFF111827),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        SizedBox(
+          height: 36,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 20.0),
+            children: dynamicFloors.map((floor) {
+              final isSelected = _selectedFloor == floor;
+              return Padding(
+                padding: const EdgeInsets.only(right: 8.0),
                 child: GestureDetector(
-                  onTap: _openFilterScreen,
+                  onTap: () => setState(() => _selectedFloor = floor),
                   child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 13,
-                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFECEEFE),
-                      borderRadius: BorderRadius.circular(12),
+                      color: isSelected
+                          ? const Color(0xFF243EA8)
+                          : const Color(0xFFEEF0F6),
+                      borderRadius: BorderRadius.circular(20),
                     ),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.location_on,
-                          color: Color(0xFFEF4444),
-                          size: 18,
+                    child: Center(
+                      child: Text(
+                        floor,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: isSelected
+                              ? Colors.white
+                              : const Color(0xFF4B5563),
                         ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            _searchQuery.isNotEmpty
-                                ? '$_buildingDisplayName · "$_searchQuery"'
-                                : _buildingDisplayName,
-                            style: const TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w600,
-                              color: Color(0xFF243EA8),
-                            ),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        const Icon(
-                          Icons.tune_rounded,
-                          color: Color(0xFF243EA8),
-                          size: 18,
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 16),
-
-              // Floor Filter Tabs
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20.0),
-                child: Row(
-                  children: _floors.map((floor) {
-                    final bool isSelected = _selectedFloor == floor;
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 10.0),
-                      child: GestureDetector(
-                        onTap: () => setState(() => _selectedFloor = floor),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 9,
-                          ),
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? const Color(0xFF243EA8)
-                                : Colors.white,
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                              color: isSelected
-                                  ? const Color(0xFF243EA8)
-                                  : const Color(0xFFE5E7EB),
-                            ),
-                          ),
-                          child: Text(
-                            floor,
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: isSelected
-                                  ? Colors.white
-                                  : const Color(0xFF374151),
-                            ),
-                          ),
-                        ),
-                      ),
-                    );
-                  }).toList(),
-                ),
-              ),
-              const SizedBox(height: 20),
-
-              // Section Header
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20.0),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text(
-                      'Rooms right now',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF111827),
-                      ),
-                    ),
-                    Text(
-                      '$_availableCount available',
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF243EA8),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-
-              // Classroom Cards List
-              Expanded(
-                child: ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(20.0, 4.0, 20.0, 20.0),
-                  itemCount: _filteredRooms.length,
+              );
+            }).toList(),
+          ),
+        ),
+        const SizedBox(height: 14),
+        Expanded(
+          child: filteredRooms.isEmpty
+              ? _buildEmptyState(hasAnyRooms: liveRooms.isNotEmpty)
+              : ListView.separated(
+                  padding: const EdgeInsets.fromLTRB(20.0, 0, 20.0, 24.0),
+                  itemCount: filteredRooms.length,
                   separatorBuilder: (_, __) => const SizedBox(height: 12),
                   itemBuilder: (context, index) {
-                    final room = _filteredRooms[index];
-                    final bool isAvailable = room['isAvailable'] as bool;
-
-                    final Color badgeBg = isAvailable
-                        ? const Color(0xFFD1FAE5)
-                        : const Color(0xFFFEE2E2);
-                    final Color badgeText = isAvailable
-                        ? const Color(0xFF047857)
-                        : const Color(0xFFB91C1C);
-
-                    return GestureDetector(
+                    final room = filteredRooms[index];
+                    return _RoomCard(
+                      room: room,
                       onTap: () {
                         Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (_) => GuestRoomDetailsScreen(room: room),
+                            builder: (_) => RoomDetailsScreen(room: room),
                           ),
                         );
                       },
-                      child: Container(
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: const Color(0xFFE5E7EB)),
-                        ),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 48,
-                              height: 48,
-                              decoration: BoxDecoration(
-                                color: badgeBg,
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: Center(
-                                child: Text(
-                                  room['code'] as String,
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.bold,
-                                    color: badgeText,
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    room['name'] as String,
-                                    style: const TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.bold,
-                                      color: Color(0xFF111827),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    room['subtitle'] as String,
-                                    style: const TextStyle(
-                                      fontSize: 13,
-                                      color: Color(0xFF6B7280),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 6,
-                              ),
-                              decoration: BoxDecoration(
-                                color: badgeBg,
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              child: Text(
-                                isAvailable ? 'Available' : 'Occupied',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: badgeText,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
                     );
                   },
                 ),
-              ),
+        ),
+      ],
+    );
+  }
 
-              // Bottom Guest CTA
-              if (isGuest)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20.0, 8.0, 20.0, 16.0),
-                  child: SizedBox(
-                    width: double.infinity,
-                    height: 52,
-                    child: ElevatedButton(
-                      onPressed: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => const LoginScreen(),
-                          ),
-                        );
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF243EA8),
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      child: const Text(
-                        'Log in to get notified',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
+  Widget _buildEmptyState({required bool hasAnyRooms}) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 32.0),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 84,
+              height: 84,
+              decoration: const BoxDecoration(
+                color: Color(0xFFECEEFE),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.meeting_room_outlined,
+                size: 38,
+                color: Color(0xFF243EA8),
+              ),
+            ),
+            const SizedBox(height: 20),
+            Text(
+              hasAnyRooms ? 'No matching rooms' : 'No rooms added yet',
+              style: const TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF111827),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              hasAnyRooms
+                  ? 'Try a different building, floor, or search term'
+                  : 'Add campus rooms to the "rooms" collection in Firestore to see them live here.',
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 14, color: Color(0xFF6B7280)),
+            ),
+            if (hasAnyRooms) ...[
+              const SizedBox(height: 24),
+              SizedBox(
+                width: 160,
+                height: 46,
+                child: ElevatedButton(
+                  onPressed: () {
+                    setState(() {
+                      _selectedFloor = 'All';
+                      _filterBuilding = 'All';
+                      _searchQuery = '';
+                    });
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF243EA8),
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
                     ),
                   ),
+                  child: const Text(
+                    'Reset filter',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                  ),
                 ),
+              ),
             ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStudentBottomNav() {
+    return Container(
+      decoration: const BoxDecoration(
+        border: Border(top: BorderSide(color: Color(0xFFE5E7EB), width: 1)),
+      ),
+      child: BottomNavigationBar(
+        currentIndex: _selectedNavIndex,
+        onTap: (index) => setState(() => _selectedNavIndex = index),
+        type: BottomNavigationBarType.fixed,
+        backgroundColor: Colors.white,
+        selectedItemColor: const Color(0xFF243EA8),
+        unselectedItemColor: const Color(0xFF6B7280),
+        selectedFontSize: 12,
+        unselectedFontSize: 12,
+        selectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600),
+        elevation: 0,
+        items: const [
+          BottomNavigationBarItem(
+            icon: Icon(Icons.home_outlined),
+            activeIcon: Icon(Icons.home_rounded),
+            label: 'Home',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.search_rounded),
+            label: 'Search',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.calendar_today_outlined),
+            activeIcon: Icon(Icons.calendar_today_rounded),
+            label: 'Schedule',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.sentiment_satisfied_alt_rounded),
+            label: 'Profile',
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RoomCard extends StatelessWidget {
+  final Map<String, dynamic> room;
+  final VoidCallback onTap;
+
+  const _RoomCard({required this.room, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final status = '${room['status'] ?? 'Available'}';
+    final isAvailable = status == 'Available';
+    final isSoon = status == 'Soon';
+
+    final badgeBg = isAvailable
+        ? const Color(0xFFD1FAE5)
+        : isSoon
+        ? const Color(0xFFFEF3C7)
+        : const Color(0xFFFEE2E2);
+    final badgeText = isAvailable
+        ? const Color(0xFF047857)
+        : isSoon
+        ? const Color(0xFFB45309)
+        : const Color(0xFFB91C1C);
+
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFFE5E7EB), width: 1),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 50,
+              height: 50,
+              decoration: BoxDecoration(
+                color: badgeBg,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Center(
+                child: Text(
+                  '${room['code'] ?? ''}',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    color: badgeText,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${room['name'] ?? ''}',
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF111827),
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    '${room['building'] ?? ''} · ${room['seats'] ?? 0} seats',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: Color(0xFF6B7280),
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${room['note'] ?? ''}',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: Color(0xFF4B5563),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: badgeBg,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(
+                status,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: badgeText,
+                ),
+              ),
+            ),
           ],
         ),
       ),
