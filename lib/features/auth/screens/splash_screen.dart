@@ -3,8 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../../dashboard/screens/dashboard_screen.dart';
 import 'welcome_screen.dart';
-import 'login_screen.dart';
-
+import 'verify_email_screen.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -46,12 +45,15 @@ class _SplashScreenState extends State<SplashScreen>
     _controller.forward();
 
     // 2. Auto-navigate after 2.2 seconds with a smooth fade transition
+    // 2. Auto-navigate after 2.2 seconds with a smooth fade transition
     Timer(const Duration(milliseconds: 2200), () {
       if (!mounted) return;
       final user = FirebaseAuth.instance.currentUser;
-      final Widget nextScreen = user != null
-          ? const DashboardScreen()
-          : const WelcomeScreen();
+      final Widget nextScreen = user == null
+          ? const WelcomeScreen()
+          : (!user.emailVerified
+                ? const VerifyEmailScreen()
+                : const DashboardScreen());
 
       Navigator.pushReplacement(
         context,

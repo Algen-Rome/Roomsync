@@ -12,183 +12,78 @@ class MyScheduleScreen extends StatefulWidget {
 class _MyScheduleScreenState extends State<MyScheduleScreen> {
   String _selectedDay = 'Mon';
   final List<String> _days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  String _studentDepartment = '';
 
-  void _openAddClassSheet() {
-    final subjectCtrl = TextEditingController();
-    final roomCtrl = TextEditingController();
-    final timeCtrl = TextEditingController();
-    String day = _selectedDay;
+  @override
+  void initState() {
+    super.initState();
+    _loadStudentDepartment();
+  }
 
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheetState) => Padding(
-          padding: EdgeInsets.fromLTRB(
-            24.0,
-            24.0,
-            24.0,
-            MediaQuery.of(ctx).viewInsets.bottom + 24.0,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Add class to schedule',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF111827),
-                ),
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: subjectCtrl,
-                decoration: InputDecoration(
-                  hintText: 'Subject (e.g., IT 301 · Mobile Dev)',
-                  filled: true,
-                  fillColor: const Color(0xFFEEF0F6),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide.none,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: roomCtrl,
-                decoration: InputDecoration(
-                  hintText: 'Room (e.g., Computer Lab 1)',
-                  filled: true,
-                  fillColor: const Color(0xFFEEF0F6),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide.none,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: timeCtrl,
-                decoration: InputDecoration(
-                  hintText: 'Time (e.g., 08:00 AM - 10:00 AM)',
-                  filled: true,
-                  fillColor: const Color(0xFFEEF0F6),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide.none,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFEEF0F6),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: DropdownButtonHideUnderline(
-                  child: DropdownButton<String>(
-                    value: day,
-                    isExpanded: true,
-                    items: _days
-                        .map((d) => DropdownMenuItem(value: d, child: Text(d)))
-                        .toList(),
-                    onChanged: (v) => setSheetState(() => day = v!),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 20),
-              SizedBox(
-                width: double.infinity,
-                height: 50,
-                child: ElevatedButton(
-                  onPressed: () async {
-                    final user = FirebaseAuth.instance.currentUser;
-                    if (user == null ||
-                        subjectCtrl.text.trim().isEmpty ||
-                        roomCtrl.text.trim().isEmpty) {
-                      return;
-                    }
-                    await FirebaseFirestore.instance
-                        .collection('users')
-                        .doc(user.uid)
-                        .collection('schedule')
-                        .add({
-                          'subject': subjectCtrl.text.trim(),
-                          'room': roomCtrl.text.trim(),
-                          'time': timeCtrl.text.trim().isEmpty
-                              ? 'TBA'
-                              : timeCtrl.text.trim(),
-                          'day': day,
-                          'createdAt': FieldValue.serverTimestamp(),
-                        });
-                    if (ctx.mounted) Navigator.pop(ctx);
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF243EA8),
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  child: const Text(
-                    'Save class',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+  Future<void> _loadStudentDepartment() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    final doc = await FirebaseFirestore.instance
+        .collection('users')
+        .doc(user.uid)
+        .get();
+    if (!mounted) return;
+    setState(() {
+      _studentDepartment = '${doc.data()?['department'] ?? ''}'.trim();
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
-
     return Padding(
       padding: const EdgeInsets.fromLTRB(20.0, 16.0, 20.0, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
-                'My schedule',
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF111827),
+              const Expanded(
+                child: Text(
+                  'My schedule',
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF111827),
+                  ),
                 ),
               ),
-              GestureDetector(
-                onTap: _openAddClassSheet,
-                child: Container(
-                  width: 34,
-                  height: 34,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFECEEFE),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(
-                    Icons.add_rounded,
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFECEEFE),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: const Text(
+                  'Admin Managed',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
                     color: Color(0xFF243EA8),
-                    size: 22,
                   ),
                 ),
               ),
             ],
           ),
+          if (_studentDepartment.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              _studentDepartment,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 12,
+                color: Color(0xFF6B7280),
+              ),
+            ),
+          ],
           const SizedBox(height: 16),
           SizedBox(
             height: 36,
@@ -230,9 +125,7 @@ class _MyScheduleScreenState extends State<MyScheduleScreen> {
           Expanded(
             child: StreamBuilder<QuerySnapshot>(
               stream: FirebaseFirestore.instance
-                  .collection('users')
-                  .doc(uid)
-                  .collection('schedule')
+                  .collection('schedules')
                   .where('day', isEqualTo: _selectedDay)
                   .snapshots(),
               builder: (context, snapshot) {
@@ -243,11 +136,18 @@ class _MyScheduleScreenState extends State<MyScheduleScreen> {
                   );
                 }
 
-                final docs = snapshot.data?.docs ?? [];
+                final docs = (snapshot.data?.docs ?? []).where((doc) {
+                  final data = doc.data() as Map<String, dynamic>;
+                  final dept = '${data['department'] ?? 'All Departments'}'.trim();
+                  if (dept == 'All Departments' || dept.isEmpty) return true;
+                  if (_studentDepartment.isEmpty) return true;
+                  return dept == _studentDepartment;
+                }).toList();
+
                 if (docs.isEmpty) {
                   return Center(
                     child: Text(
-                      'No classes scheduled for $_selectedDay.\nTap + to add a class.',
+                      'No classes assigned by Admin for $_selectedDay.',
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         fontSize: 14,
@@ -259,10 +159,10 @@ class _MyScheduleScreenState extends State<MyScheduleScreen> {
 
                 return ListView.separated(
                   itemCount: docs.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 12),
+                  separatorBuilder: (_, _) => const SizedBox(height: 12),
                   itemBuilder: (context, index) {
-                    final doc = docs[index];
-                    final item = doc.data() as Map<String, dynamic>;
+                    final item = docs[index].data() as Map<String, dynamic>;
+                    final instructor = '${item['instructor'] ?? ''}'.trim();
 
                     return Container(
                       padding: const EdgeInsets.all(14),
@@ -307,16 +207,19 @@ class _MyScheduleScreenState extends State<MyScheduleScreen> {
                                     color: Color(0xFF6B7280),
                                   ),
                                 ),
+                                if (instructor.isNotEmpty) ...[
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    'Instructor: $instructor',
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w500,
+                                      color: Color(0xFF4B5563),
+                                    ),
+                                  ),
+                                ],
                               ],
                             ),
-                          ),
-                          IconButton(
-                            icon: const Icon(
-                              Icons.delete_outline_rounded,
-                              color: Color(0xFF9CA3AF),
-                              size: 20,
-                            ),
-                            onPressed: () => doc.reference.delete(),
                           ),
                         ],
                       ),

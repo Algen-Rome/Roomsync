@@ -4,6 +4,10 @@ import '../../../data/services/auth_service.dart';
 import '../../dashboard/screens/dashboard_screen.dart';
 import 'register_screen.dart';
 import 'forgot_password_screen.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import '../../admin/screens/admin_dashboard_screen.dart';
+import 'verify_email_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -30,10 +34,47 @@ class _LoginScreenState extends State<LoginScreen> {
         _emailController.text.trim(),
         _passwordController.text,
       );
+
+      final user = FirebaseAuth.instance.currentUser;
+      await user?.reload();
+      final refreshedUser = FirebaseAuth.instance.currentUser;
+
+      String role = 'Student';
+      if (refreshedUser != null) {
+        final doc = await FirebaseFirestore.instance
+            .collection('users')
+            .doc(refreshedUser.uid)
+            .get();
+        role = (doc.data()?['role'] ?? 'Student').toString();
+      }
+
       if (!mounted) return;
+      if (refreshedUser != null &&
+          !refreshedUser.emailVerified &&
+          role != 'Admin') {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Please verify your school email before accessing RoomSync.',
+            ),
+            backgroundColor: Color(0xFFB45309),
+          ),
+        );
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(builder: (context) => const VerifyEmailScreen()),
+          (route) => false,
+        );
+        return;
+      }
+
+      final Widget destination = role == 'Admin'
+          ? const AdminDashboardScreen()
+          : const DashboardScreen();
+
       Navigator.pushAndRemoveUntil(
         context,
-        MaterialPageRoute(builder: (context) => const DashboardScreen()),
+        MaterialPageRoute(builder: (context) => destination),
         (route) => false,
       );
     } catch (e) {

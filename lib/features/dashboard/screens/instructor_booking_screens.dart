@@ -12,12 +12,23 @@ class ReserveRoomFormScreen extends StatefulWidget {
 class _ReserveRoomFormScreenState extends State<ReserveRoomFormScreen> {
   String? _selectedRoomId;
   DateTime _selectedDate = DateTime.now();
-  final _timeSlotController = TextEditingController();
+  String _selectedTimeSlot = '08:00 - 10:00 AM';
   final _purposeController = TextEditingController();
+
+  final List<String> _timeSlots = const [
+    '07:00 - 09:00 AM',
+    '08:00 - 10:00 AM',
+    '09:00 - 11:00 AM',
+    '10:00 - 12:00 PM',
+    '01:00 - 03:00 PM',
+    '02:00 - 04:00 PM',
+    '03:00 - 05:00 PM',
+    '05:00 - 07:00 PM',
+    '07:00 - 09:00 PM',
+  ];
 
   @override
   void dispose() {
-    _timeSlotController.dispose();
     _purposeController.dispose();
     super.dispose();
   }
@@ -183,22 +194,36 @@ class _ReserveRoomFormScreenState extends State<ReserveRoomFormScreen> {
                     style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(height: 8),
-                  TextField(
-                    controller: _timeSlotController,
-                    decoration: InputDecoration(
-                      hintText: 'e.g., 08:30 AM - 10:30 AM',
-                      hintStyle: const TextStyle(
-                        fontSize: 14,
-                        color: Color(0xFF6B7280),
-                      ),
-                      filled: true,
-                      fillColor: const Color(0xFFEEF0F6),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide.none,
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFEEF0F6),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: DropdownButtonHideUnderline(
+                      child: DropdownButton<String>(
+                        value: _selectedTimeSlot,
+                        isExpanded: true,
+                        items: _timeSlots
+                            .map(
+                              (slot) => DropdownMenuItem(
+                                value: slot,
+                                child: Text(
+                                  slot,
+                                  style: const TextStyle(fontSize: 14),
+                                ),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: (v) {
+                          if (v != null) {
+                            setState(() => _selectedTimeSlot = v);
+                          }
+                        },
                       ),
                     ),
                   ),
+
                   const SizedBox(height: 18),
                   const Text(
                     'Subject / Purpose',
@@ -229,13 +254,12 @@ class _ReserveRoomFormScreenState extends State<ReserveRoomFormScreen> {
                       onPressed: rooms.isEmpty
                           ? null
                           : () {
-                              final timeSlot = _timeSlotController.text.trim();
                               final purpose = _purposeController.text.trim();
-                              if (timeSlot.isEmpty || purpose.isEmpty) {
+                              if (purpose.isEmpty) {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   const SnackBar(
                                     content: Text(
-                                      'Please enter both the time slot and subject/purpose.',
+                                      'Please enter the subject or purpose.',
                                     ),
                                   ),
                                 );
@@ -244,11 +268,12 @@ class _ReserveRoomFormScreenState extends State<ReserveRoomFormScreen> {
                               Navigator.pop(context, {
                                 'room': selectedRoom['name'],
                                 'code': selectedRoom['code'],
-                                'schedule': '$dateStr · $timeSlot',
+                                'schedule': '$dateStr · $_selectedTimeSlot',
                                 'purpose': purpose,
                                 'status': 'Pending',
                               });
                             },
+
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFF243EA8),
                         foregroundColor: Colors.white,

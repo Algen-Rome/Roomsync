@@ -15,14 +15,25 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
-  final _departmentController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _confirmPasswordController = TextEditingController();
   final AuthService _authService = AuthService();
 
+  static const List<String> _departments = [
+    'CITE - College of Information Technology Education',
+    'CBA - College of Business Administration',
+    'CAS - College of Arts and Sciences',
+    'CEAS - College of Education, Arts and Sciences',
+    'CCJE - College of Criminal Justice Education',
+    'CHS - College of Health Sciences',
+    'Other',
+  ];
+
+  String? _selectedDepartment;
   String _selectedRole = 'Student'; // 'Student' or 'Instructor'
   bool _isLoading = false;
   bool _obscurePassword = true;
-
+  bool _obscureConfirmPassword = true;
   Future<void> _handleSignUp() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -33,20 +44,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
         _passwordController.text,
       );
 
-      // Send email verification & store user profile in Firestore
       if (credential?.user != null) {
         await credential!.user!.sendEmailVerification();
         await FirebaseFirestore.instance
             .collection('users')
             .doc(credential.user!.uid)
             .set({
-              'uid': credential.user!.uid,
-              'fullname': _nameController.text.trim(),
-              'email': _emailController.text.trim(),
-              'department': _departmentController.text.trim(),
-              'role': _selectedRole,
-              'createdAt': FieldValue.serverTimestamp(),
-            });
+          'uid': credential.user!.uid,
+          'fullname': _nameController.text.trim(),
+          'email': _emailController.text.trim(),
+          'department': _selectedDepartment ?? '',
+          'role': _selectedRole,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
       }
 
       if (!mounted) return;
@@ -72,8 +82,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
   void dispose() {
     _nameController.dispose();
     _emailController.dispose();
-    _departmentController.dispose();
     _passwordController.dispose();
+    _confirmPasswordController.dispose();
     super.dispose();
   }
 
@@ -84,6 +94,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
     TextInputType keyboardType = TextInputType.text,
     TextCapitalization textCapitalization = TextCapitalization.none,
     bool isPassword = false,
+    bool obscureText = false,
+    VoidCallback? onToggleObscure,
     String? Function(String?)? validator,
   }) {
     return Column(
@@ -102,21 +114,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
           controller: controller,
           keyboardType: keyboardType,
           textCapitalization: textCapitalization,
-          obscureText: isPassword ? _obscurePassword : false,
+          obscureText: isPassword ? obscureText : false,
           decoration: InputDecoration(
             hintText: hint,
             hintStyle: const TextStyle(color: Color(0xFF6B7280)),
             suffixIcon: isPassword
                 ? IconButton(
                     icon: Icon(
-                      _obscurePassword
+                      obscureText
                           ? Icons.visibility_off_outlined
                           : Icons.visibility_outlined,
                       color: const Color(0xFF6B7280),
                     ),
-                    onPressed: () {
-                      setState(() => _obscurePassword = !_obscurePassword);
-                    },
+                    onPressed: onToggleObscure,
                   )
                 : null,
             filled: true,
@@ -135,14 +145,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
       ],
     );
   }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
       body: Column(
         children: [
-          // Soft Indigo Header Container matching Figma Mockup 6
           Container(
             width: double.infinity,
             color: const Color(0xFFECEEFE),
@@ -175,8 +183,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
               ),
             ),
           ),
-
-          // Scrollable Form Area
           Expanded(
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(24.0, 20.0, 24.0, 24.0),
@@ -185,7 +191,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Role Toggle Cards (Student vs. Instructor)
                     Row(
                       children: [
                         Expanded(
@@ -210,8 +215,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       ],
                     ),
                     const SizedBox(height: 20),
-
-                    // Full name
                     _buildInputField(
                       label: 'Full name',
                       hint: 'Maria Santos',
@@ -219,12 +222,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       textCapitalization: TextCapitalization.words,
                       validator: (value) =>
                           (value == null || value.trim().isEmpty)
-                          ? 'Please enter your full name'
-                          : null,
+                              ? 'Please enter your full name.'
+                              : null,
                     ),
                     const SizedBox(height: 16),
-
-                    // School email
                     _buildInputField(
                       label: 'School email',
                       hint: 'you@school.edu.ph',
@@ -232,48 +233,102 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       keyboardType: TextInputType.emailAddress,
                       validator: (value) {
                         if (value == null || value.trim().isEmpty) {
-                          return 'Please enter your school email';
+                          return 'Please enter your school email address.';
                         }
-                        if (!value.contains('@')) {
-                          return 'Please enter a valid email address';
+                        if (!value.contains('@') || !value.contains('.')) {
+                          return 'Please enter a valid email address (e.g., name@school.edu.ph).';
                         }
                         return null;
                       },
                     ),
                     const SizedBox(height: 16),
-
-                    // Department
-                    _buildInputField(
-                      label: 'Department',
-                      hint: 'CITE',
-                      controller: _departmentController,
-                      textCapitalization: TextCapitalization.characters,
-                      validator: (value) =>
-                          (value == null || value.trim().isEmpty)
-                          ? 'Please enter your department'
+                    const Text(
+                      'Department',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF111827),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    DropdownButtonFormField<String>(
+                      initialValue: _selectedDepartment,
+                      isExpanded: true,
+                      hint: const Text(
+                        'Select your department',
+                        style: TextStyle(color: Color(0xFF6B7280)),
+                      ),
+                      decoration: InputDecoration(
+                        filled: true,
+                        fillColor: const Color(0xFFEEF0F6),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 15,
+                        ),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: BorderSide.none,
+                        ),
+                      ),
+                      items: _departments
+                          .map(
+                            (dept) => DropdownMenuItem<String>(
+                              value: dept,
+                              child: Text(
+                                dept,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 14),
+                              ),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (value) =>
+                          setState(() => _selectedDepartment = value),
+                      validator: (value) => (value == null || value.isEmpty)
+                          ? 'Please select your department from the list.'
                           : null,
                     ),
                     const SizedBox(height: 16),
-
-                    // Password
                     _buildInputField(
                       label: 'Password',
-                      hint: 'Create a password',
+                      hint: 'Create a password (min. 6 characters)',
                       controller: _passwordController,
                       isPassword: true,
+                      obscureText: _obscurePassword,
+                      onToggleObscure: () =>
+                          setState(() => _obscurePassword = !_obscurePassword),
                       validator: (value) {
                         if (value == null || value.isEmpty) {
-                          return 'Please create a password';
+                          return 'Please create a password.';
                         }
                         if (value.length < 6) {
-                          return 'Password must be at least 6 characters';
+                          return 'Your password must be at least 6 characters long.';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    _buildInputField(
+                      label: 'Confirm password',
+                      hint: 'Re-enter your password',
+                      controller: _confirmPasswordController,
+                      isPassword: true,
+                      obscureText: _obscureConfirmPassword,
+                      onToggleObscure: () => setState(
+                        () =>
+                            _obscureConfirmPassword = !_obscureConfirmPassword,
+                      ),
+                      validator: (value) {
+                        if (value == null || value.isEmpty) {
+                          return 'Please confirm your password.';
+                        }
+                        if (value != _passwordController.text) {
+                          return 'Passwords do not match. Please re-enter.';
                         }
                         return null;
                       },
                     ),
                     const SizedBox(height: 24),
-
-                    // Create Account Button
                     SizedBox(
                       height: 52,
                       child: ElevatedButton(

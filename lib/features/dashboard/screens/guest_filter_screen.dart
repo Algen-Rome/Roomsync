@@ -68,7 +68,7 @@ class _GuestFilterScreenState extends State<GuestFilterScreen> {
         }
       }
 
-      if (_availableOnly && !(room['isAvailable'] as bool)) return false;
+      if (_availableOnly && !(room['isAvailable'] as bool? ?? false)) return false;
       if (_hasProjector && !(room['hasProjector'] as bool)) return false;
 
       return true;

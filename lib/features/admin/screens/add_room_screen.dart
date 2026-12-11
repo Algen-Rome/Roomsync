@@ -14,7 +14,7 @@ class _AddRoomScreenState extends State<AddRoomScreen> {
   final _buildingCtrl = TextEditingController();
   final _seatsCtrl = TextEditingController(text: '40');
   final _noteCtrl = TextEditingController(text: 'Available now');
-  final _equipmentCtrl = TextEditingController(text: 'Aircon, Whiteboard');
+  final _customEquipCtrl = TextEditingController();
 
   String _floor = '1st Floor';
   String _status = 'Available';
@@ -29,6 +29,19 @@ class _AddRoomScreenState extends State<AddRoomScreen> {
 
   final List<String> _statuses = ['Available', 'Occupied', 'Soon'];
 
+  final List<String> _availableEquipment = [
+    'Aircon',
+    'Whiteboard',
+    'Projector',
+    'Smart TV',
+    'Desktop PCs',
+    'Wi-Fi',
+    'Sound System',
+    'Laboratory Apparatus',
+  ];
+
+  final Set<String> _selectedEquipment = {'Aircon', 'Whiteboard'};
+
   @override
   void dispose() {
     _codeCtrl.dispose();
@@ -36,8 +49,20 @@ class _AddRoomScreenState extends State<AddRoomScreen> {
     _buildingCtrl.dispose();
     _seatsCtrl.dispose();
     _noteCtrl.dispose();
-    _equipmentCtrl.dispose();
+    _customEquipCtrl.dispose();
     super.dispose();
+  }
+
+  void _addCustomEquipment() {
+    final item = _customEquipCtrl.text.trim();
+    if (item.isEmpty) return;
+    setState(() {
+      if (!_availableEquipment.contains(item)) {
+        _availableEquipment.add(item);
+      }
+      _selectedEquipment.add(item);
+      _customEquipCtrl.clear();
+    });
   }
 
   Future<void> _saveRoom() async {
@@ -56,12 +81,6 @@ class _AddRoomScreenState extends State<AddRoomScreen> {
 
     setState(() => _isSaving = true);
 
-    final equipmentList = _equipmentCtrl.text
-        .split(',')
-        .map((e) => e.trim())
-        .where((e) => e.isNotEmpty)
-        .toList();
-
     await FirebaseFirestore.instance.collection('rooms').doc(code).set({
       'code': code,
       'name': name,
@@ -72,7 +91,7 @@ class _AddRoomScreenState extends State<AddRoomScreen> {
       'note': _noteCtrl.text.trim().isEmpty
           ? 'Available now'
           : _noteCtrl.text.trim(),
-      'equipment': equipmentList,
+      'equipment': _selectedEquipment.toList(),
     });
 
     if (!mounted) return;
@@ -158,12 +177,94 @@ class _AddRoomScreenState extends State<AddRoomScreen> {
                 _noteCtrl,
                 'e.g., Free until 3:00 PM',
               ),
-              const SizedBox(height: 14),
-              _buildField(
-                'Equipment (comma-separated)',
-                _equipmentCtrl,
-                'e.g., 35 PCs, Projector, Aircon',
+              const SizedBox(height: 16),
+              const Text(
+                'Select available equipment',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
               ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: _availableEquipment.map((equip) {
+                  final selected = _selectedEquipment.contains(equip);
+                  return FilterChip(
+                    label: Text(equip),
+                    selected: selected,
+                    selectedColor: const Color(0xFF243EA8),
+                    checkmarkColor: Colors.white,
+                    backgroundColor: const Color(0xFFEEF0F6),
+                    labelStyle: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: selected ? Colors.white : const Color(0xFF374151),
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(20),
+                      side: BorderSide.none,
+                    ),
+                    onSelected: (val) {
+                      setState(() {
+                        if (val) {
+                          _selectedEquipment.add(equip);
+                        } else {
+                          _selectedEquipment.remove(equip);
+                        }
+                      });
+                    },
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _customEquipCtrl,
+                      decoration: InputDecoration(
+                        hintText: 'Add custom equipment...',
+                        hintStyle: const TextStyle(
+                          fontSize: 13,
+                          color: Color(0xFF6B7280),
+                        ),
+                        filled: true,
+                        fillColor: const Color(0xFFEEF0F6),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 12,
+                        ),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: BorderSide.none,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  GestureDetector(
+                    onTap: _addCustomEquipment,
+                    child: Container(
+                      height: 46,
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFECEEFE),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Center(
+                        child: Text(
+                          'Add',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF243EA8),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+
               const SizedBox(height: 24),
               SizedBox(
                 width: double.infinity,
@@ -171,6 +272,7 @@ class _AddRoomScreenState extends State<AddRoomScreen> {
                 child: ElevatedButton(
                   onPressed: _isSaving ? null : _saveRoom,
                   style: ElevatedButton.styleFrom(
+                    minimumSize: const Size(72, 46),
                     backgroundColor: const Color(0xFF243EA8),
                     foregroundColor: Colors.white,
                     elevation: 0,
@@ -241,6 +343,7 @@ class _AddRoomScreenState extends State<AddRoomScreen> {
         ),
         const SizedBox(height: 6),
         Container(
+          height: 50,
           padding: const EdgeInsets.symmetric(horizontal: 12),
           decoration: BoxDecoration(
             color: const Color(0xFFEEF0F6),

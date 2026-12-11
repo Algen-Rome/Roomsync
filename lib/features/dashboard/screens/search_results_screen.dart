@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'guest_filter_screen.dart';
-import 'guest_room_details_screen.dart';
+import 'find_room_screen.dart';
+import 'room_details_screen.dart';
 
 class SearchResultsScreen extends StatefulWidget {
   final List<Map<String, dynamic>> allRooms;
@@ -13,67 +13,51 @@ class SearchResultsScreen extends StatefulWidget {
 
 class _SearchResultsScreenState extends State<SearchResultsScreen> {
   final _searchController = TextEditingController();
-  String? _selectedBuilding;
-  String? _selectedCapacity;
-  bool _availableOnly = false;
-  bool _hasProjector = false;
+  String _selectedBuilding = 'All';
+  String _selectedFloor = 'All';
 
   List<Map<String, dynamic>> get _filteredRooms {
     final query = _searchController.text.trim().toLowerCase();
     return widget.allRooms.where((room) {
       if (query.isNotEmpty) {
-        final name = (room['name'] as String).toLowerCase();
-        final code = (room['code'] as String).toLowerCase();
-        final subtitle = (room['subtitle'] as String).toLowerCase();
+        final name = '${room['name'] ?? ''}'.toLowerCase();
+        final code = '${room['code'] ?? ''}'.toLowerCase();
+        final building = '${room['building'] ?? ''}'.toLowerCase();
+        final floor = '${room['floor'] ?? ''}'.toLowerCase();
         if (!name.contains(query) &&
             !code.contains(query) &&
-            !subtitle.contains(query)) {
+            !building.contains(query) &&
+            !floor.contains(query)) {
           return false;
         }
       }
-      if (_selectedBuilding != null &&
-          room['building'] != _selectedBuilding) {
+      if (_selectedBuilding != 'All' &&
+          '${room['building'] ?? ''}'.trim() != _selectedBuilding) {
         return false;
       }
-      if (_selectedCapacity != null) {
-        final int seats = room['seats'] as int;
-        if (_selectedCapacity == '10-20' && (seats < 10 || seats > 20)) {
-          return false;
-        }
-        if (_selectedCapacity == '20-40' && (seats < 20 || seats > 40)) {
-          return false;
-        }
-        if (_selectedCapacity == '40+' && seats <= 40) return false;
+      if (_selectedFloor != 'All' &&
+          '${room['floor'] ?? ''}'.trim() != _selectedFloor) {
+        return false;
       }
-      if (_availableOnly && !(room['isAvailable'] as bool)) return false;
-      if (_hasProjector && !(room['hasProjector'] as bool)) return false;
       return true;
     }).toList();
   }
 
   Future<void> _openFilterModal() async {
-    final result = await Navigator.push<Map<String, dynamic>>(
+    final result = await Navigator.push<Map<String, String>>(
       context,
       MaterialPageRoute(
-        builder: (_) => GuestFilterScreen(
-          allRooms: widget.allRooms,
-          initialBuilding: _selectedBuilding ?? 'Main',
-          initialCapacity: _selectedCapacity,
-          initialAvailableOnly: _availableOnly,
-          initialHasProjector: _hasProjector,
+        builder: (_) => FindRoomScreen(
+          initialBuilding: _selectedBuilding,
+          initialFloor: _selectedFloor,
         ),
       ),
     );
 
     if (result != null) {
       setState(() {
-        _selectedBuilding = result['building'];
-        _selectedCapacity = result['capacity'];
-        _availableOnly = result['availableOnly'] ?? false;
-        _hasProjector = result['hasProjector'] ?? false;
-        if ((result['query'] as String).isNotEmpty) {
-          _searchController.text = result['query'];
-        }
+        _selectedBuilding = result['building'] ?? 'All';
+        _selectedFloor = result['floor'] ?? 'All';
       });
     }
   }
@@ -83,6 +67,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
     _searchController.dispose();
     super.dispose();
   }
+
   @override
   Widget build(BuildContext context) {
     final results = _filteredRooms;
@@ -175,10 +160,8 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                           onPressed: () {
                             setState(() {
                               _searchController.clear();
-                              _selectedBuilding = null;
-                              _selectedCapacity = null;
-                              _availableOnly = false;
-                              _hasProjector = false;
+                              _selectedBuilding = 'All';
+                              _selectedFloor = 'All';
                             });
                           },
                           child: const Text(
@@ -192,10 +175,13 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                 : ListView.separated(
                     padding: const EdgeInsets.only(bottom: 16.0),
                     itemCount: results.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 10),
+                    separatorBuilder: (_, _) => const SizedBox(height: 10),
                     itemBuilder: (context, index) {
                       final room = results[index];
-                      final bool isAvailable = room['isAvailable'] as bool;
+                      final status = '${room['status'] ?? 'Available'}';
+                      final bool isAvailable =
+                          (room['isAvailable'] as bool?) ??
+                          (status == 'Available');
 
                       final Color badgeBg = isAvailable
                           ? const Color(0xFFD1FAE5)
@@ -204,13 +190,16 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                           ? const Color(0xFF047857)
                           : const Color(0xFFB91C1C);
 
+                      final subtitle = '${room['subtitle'] ?? ''}'.isNotEmpty
+                          ? '${room['subtitle']}'
+                          : '${room['building'] ?? ''} · ${room['floor'] ?? ''}';
+
                       return GestureDetector(
                         onTap: () {
                           Navigator.push(
                             context,
                             MaterialPageRoute(
-                              builder: (_) =>
-                                  GuestRoomDetailsScreen(room: room),
+                              builder: (_) => RoomDetailsScreen(room: room),
                             ),
                           );
                         },
@@ -219,8 +208,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                           decoration: BoxDecoration(
                             color: Colors.white,
                             borderRadius: BorderRadius.circular(14),
-                            border:
-                                Border.all(color: const Color(0xFFE5E7EB)),
+                            border: Border.all(color: const Color(0xFFE5E7EB)),
                           ),
                           child: Row(
                             children: [
@@ -233,9 +221,9 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                                 ),
                                 child: Center(
                                   child: Text(
-                                    room['code'] as String,
+                                    '${room['code'] ?? ''}',
                                     style: TextStyle(
-                                      fontSize: 14,
+                                      fontSize: 13,
                                       fontWeight: FontWeight.bold,
                                       color: badgeText,
                                     ),
@@ -248,7 +236,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      room['name'] as String,
+                                      '${room['name'] ?? ''}',
                                       style: const TextStyle(
                                         fontSize: 16,
                                         fontWeight: FontWeight.bold,
@@ -257,7 +245,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                                     ),
                                     const SizedBox(height: 4),
                                     Text(
-                                      room['subtitle'] as String,
+                                      subtitle,
                                       style: const TextStyle(
                                         fontSize: 13,
                                         color: Color(0xFF6B7280),
@@ -277,7 +265,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                                   borderRadius: BorderRadius.circular(20),
                                 ),
                                 child: Text(
-                                  isAvailable ? 'Available' : 'Occupied',
+                                  status,
                                   style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,

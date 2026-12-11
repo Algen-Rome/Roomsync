@@ -95,7 +95,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               Expanded(
                 child: ListView.separated(
                   itemCount: _notifications.length,
-                  separatorBuilder: (_, __) => const Divider(
+                  separatorBuilder: (_, _) => const Divider(
                     height: 1,
                     color: Color(0xFFF3F4F6),
                   ),

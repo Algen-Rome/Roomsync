@@ -8,7 +8,6 @@ import 'my_schedule_screen.dart';
 import 'notifications_screen.dart';
 import 'student_profile_screen.dart';
 import 'instructor_dashboard_screen.dart';
-import 'admin_dashboard_screen.dart';
 import '../../auth/screens/login_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -85,9 +84,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ),
               ),
             );
-          }
-          if (data?['role'] == 'Admin') {
-            return const AdminDashboardScreen();
           }
           if (data?['role'] == 'Instructor') {
             return const InstructorDashboardScreen();
@@ -397,7 +393,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               : ListView.separated(
                   padding: const EdgeInsets.fromLTRB(20.0, 0, 20.0, 24.0),
                   itemCount: filteredRooms.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 12),
+                  separatorBuilder: (_, _) => const SizedBox(height: 12),
                   itemBuilder: (context, index) {
                     final room = filteredRooms[index];
                     return _RoomCard(

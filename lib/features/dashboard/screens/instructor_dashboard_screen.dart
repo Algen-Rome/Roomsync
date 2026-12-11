@@ -3,7 +3,6 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'instructor_booking_screens.dart';
 import 'profile_sub_screens.dart';
-import 'add_room_screen.dart';
 import 'profile_avatar.dart';
 import '../../auth/screens/login_screen.dart';
 
@@ -358,7 +357,7 @@ class _InstructorDashboardScreenState extends State<InstructorDashboardScreen> {
                   )
                 : ListView.separated(
                     itemCount: docs.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 12),
+                    separatorBuilder: (_, _) => const SizedBox(height: 12),
                     itemBuilder: (context, index) {
                       final doc = docs[index];
                       final item = doc.data() as Map<String, dynamic>;
@@ -481,7 +480,7 @@ class _InstructorDashboardScreenState extends State<InstructorDashboardScreen> {
                   )
                 : ListView.separated(
                     itemCount: docs.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 12),
+                    separatorBuilder: (_, _) => const SizedBox(height: 12),
                     itemBuilder: (context, index) {
                       final item = docs[index].data() as Map<String, dynamic>;
                       final status = '${item['status'] ?? 'Pending'}';
@@ -645,13 +644,18 @@ class _InstructorDashboardScreenState extends State<InstructorDashboardScreen> {
 
   Widget _buildInstructorProfile() {
     final email = FirebaseAuth.instance.currentUser?.email ?? '';
-    final initials = _instructorName
-        .split(' ')
+    final parts = _instructorName
+        .trim()
+        .split(RegExp(r'\s+'))
         .where((e) => e.isNotEmpty)
-        .map((e) => e)
-        .take(2)
-        .join()
-        .toUpperCase();
+        .toList();
+    final initials = parts.length >= 2
+        ? '${parts[0][0]}${parts[1][0]}'.toUpperCase()
+        : parts.isNotEmpty && parts[0].length >= 2
+        ? parts[0].substring(0, 2).toUpperCase()
+        : parts.isNotEmpty
+        ? parts[0][0].toUpperCase()
+        : 'IN';
 
     return SingleChildScrollView(
       child: Column(
@@ -662,11 +666,7 @@ class _InstructorDashboardScreenState extends State<InstructorDashboardScreen> {
             color: const Color(0xFFECEEFE),
             child: Column(
               children: [
-                ProfileAvatar(
-                  initials: initials.isEmpty ? 'IN' : initials,
-                  radius: 36,
-                ),
-
+                ProfileAvatar(initials: initials, radius: 36),
                 const SizedBox(height: 12),
                 Text(
                   _instructorName,
@@ -750,49 +750,6 @@ class _InstructorDashboardScreenState extends State<InstructorDashboardScreen> {
                     );
                   },
                 ),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: _iconBox(
-                    const Color(0xFFECEEFE),
-                    Icons.add_business_outlined,
-                    const Color(0xFF243EA8),
-                  ),
-                  title: const Text(
-                    'Add campus room',
-                    style: TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const AddRoomScreen()),
-                    );
-                  },
-                ),
-                const Divider(color: Color(0xFFF3F4F6)),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: _iconBox(
-                    const Color(0xFFECEEFE),
-                    Icons.report_problem_outlined,
-                    const Color(0xFF243EA8),
-                  ),
-                  title: const Text(
-                    'Report room issue',
-                    style: TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const ReportRoomIssueScreen(),
-                      ),
-                    );
-                  },
-                ),
-                const Divider(color: Color(0xFFF3F4F6)),
-
                 const Divider(color: Color(0xFFF3F4F6)),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
