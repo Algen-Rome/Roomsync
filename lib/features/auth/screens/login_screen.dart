@@ -275,7 +275,7 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
           const SizedBox(height: 10),
           Align(
-            alignment: Alignment.centerRight,
+            alignment: Alignment.center,
             child: GestureDetector(
               onTap: () {
                 Navigator.push(
