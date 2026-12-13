@@ -561,23 +561,29 @@ class _RoomCard extends StatelessWidget {
         child: Row(
           children: [
             Container(
-              width: 50,
-              height: 50,
+              width: 62,
+              height: 48,
+              padding: const EdgeInsets.symmetric(horizontal: 6),
               decoration: BoxDecoration(
                 color: badgeBg,
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Center(
-                child: Text(
-                  '${room['code'] ?? ''}',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.bold,
-                    color: badgeText,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    '${room['code'] ?? ''}',
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      color: badgeText,
+                    ),
                   ),
                 ),
               ),
             ),
+
             const SizedBox(width: 14),
             Expanded(
               child: Column(

@@ -19,6 +19,8 @@ class _InstructorDashboardScreenState extends State<InstructorDashboardScreen> {
   int _selectedNavIndex = 0;
   String _instructorName = 'Instructor';
   String _department = 'IT DEPT';
+  final _roomSearchCtrl = TextEditingController();
+  String _selectedFloor = 'All';
 
   @override
   void initState() {
@@ -288,55 +290,7 @@ class _InstructorDashboardScreenState extends State<InstructorDashboardScreen> {
               ),
             ),
           const Spacer(),
-          SizedBox(
-            width: double.infinity,
-            height: 52,
-            child: ElevatedButton(
-              onPressed: _openReserveRoomFlow,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF243EA8),
-                foregroundColor: Colors.white,
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              child: const Text(
-                'Reserve a room',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-              ),
-            ),
-          ),
           const SizedBox(height: 10),
-          SizedBox(
-            width: double.infinity,
-            height: 48,
-            child: OutlinedButton.icon(
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const FindRoomScreen(
-                      initialBuilding: 'All',
-                      initialFloor: 'All',
-                    ),
-                  ),
-                );
-              },
-              icon: const Icon(Icons.tune_rounded, size: 18),
-              label: const Text(
-                'Find room by criteria',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-              ),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: const Color(0xFF243EA8),
-                side: const BorderSide(color: Color(0xFF243EA8)),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-            ),
-          ),
         ],
       ),
     );
@@ -848,6 +802,272 @@ class _InstructorDashboardScreenState extends State<InstructorDashboardScreen> {
     );
   }
 
+  Widget _buildInstructorSearchTab() {
+    return StreamBuilder<QuerySnapshot>(
+      stream: FirebaseFirestore.instance.collection('rooms').snapshots(),
+      builder: (context, snapshot) {
+        final allRooms = (snapshot.data?.docs ?? []).map((doc) {
+          final data = doc.data() as Map<String, dynamic>;
+          return {'id': doc.id, ...data};
+        }).toList();
+
+        final floors = <String>{'All'};
+        for (final r in allRooms) {
+          final f = '${r['floor'] ?? ''}'.trim();
+          if (f.isNotEmpty) floors.add(f);
+        }
+
+        final q = _roomSearchCtrl.text.trim().toLowerCase();
+        final filtered = allRooms.where((r) {
+          final matchesFloor =
+              _selectedFloor == 'All' ||
+              '${r['floor'] ?? ''}' == _selectedFloor;
+          final name = '${r['name'] ?? ''}'.toLowerCase();
+          final code = '${r['code'] ?? ''}'.toLowerCase();
+          final bldg = '${r['building'] ?? ''}'.toLowerCase();
+          final matchesQuery =
+              q.isEmpty ||
+              name.contains(q) ||
+              code.contains(q) ||
+              bldg.contains(q);
+          return matchesFloor && matchesQuery;
+        }).toList();
+
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(20.0, 16.0, 20.0, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Container(
+                      height: 48,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFEEF0F6),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: TextField(
+                        controller: _roomSearchCtrl,
+                        onChanged: (_) => setState(() {}),
+                        decoration: const InputDecoration(
+                          hintText: 'Search room or building',
+                          hintStyle: TextStyle(
+                            fontSize: 14,
+                            color: Color(0xFF6B7280),
+                          ),
+                          prefixIcon: Icon(
+                            Icons.search_rounded,
+                            color: Color(0xFF6B7280),
+                          ),
+                          border: InputBorder.none,
+                          contentPadding: EdgeInsets.symmetric(vertical: 14),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  GestureDetector(
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const FindRoomScreen(
+                            initialBuilding: 'All',
+                            initialFloor: 'All',
+                          ),
+                        ),
+                      );
+                    },
+                    child: Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF243EA8),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: const Icon(
+                        Icons.tune_rounded,
+                        color: Colors.white,
+                        size: 20,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 18),
+              const Text(
+                'Rooms right now',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF111827),
+                ),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                height: 36,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  children: floors.map((floor) {
+                    final isSelected = _selectedFloor == floor;
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 8.0),
+                      child: GestureDetector(
+                        onTap: () => setState(() => _selectedFloor = floor),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          decoration: BoxDecoration(
+                            color: isSelected
+                                ? const Color(0xFF243EA8)
+                                : const Color(0xFFEEF0F6),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Center(
+                            child: Text(
+                              floor,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: isSelected
+                                    ? Colors.white
+                                    : const Color(0xFF4B5563),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Expanded(
+                child: filtered.isEmpty
+                    ? const Center(
+                        child: Text(
+                          'No matching rooms found.',
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: Color(0xFF6B7280),
+                          ),
+                        ),
+                      )
+                    : ListView.separated(
+                        itemCount: filtered.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 10),
+                        itemBuilder: (context, index) {
+                          final room = filtered[index];
+                          final status = '${room['status'] ?? 'Available'}';
+                          Color badgeBg = const Color(0xFFD1FAE5);
+                          Color badgeText = const Color(0xFF047857);
+                          if (status == 'Occupied') {
+                            badgeBg = const Color(0xFFFEE2E2);
+                            badgeText = const Color(0xFFB91C1C);
+                          } else if (status == 'Soon') {
+                            badgeBg = const Color(0xFFFEF3C7);
+                            badgeText = const Color(0xFFB45309);
+                          }
+
+                          return Container(
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: const Color(0xFFE5E7EB),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 62,
+                                  height: 48,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: badgeBg,
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Center(
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(
+                                        '${room['code'] ?? ''}',
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.bold,
+                                          color: badgeText,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        '${room['name'] ?? ''}',
+                                        style: const TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.bold,
+                                          color: Color(0xFF111827),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        '${room['building'] ?? ''} · ${room['seats'] ?? 0} seats',
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          color: Color(0xFF6B7280),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        '${room['note'] ?? status}',
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          color: Color(0xFF374151),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: badgeBg,
+                                    borderRadius: BorderRadius.circular(20),
+                                  ),
+                                  child: Text(
+                                    status,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      color: badgeText,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
@@ -864,10 +1084,12 @@ class _InstructorDashboardScreenState extends State<InstructorDashboardScreen> {
           backgroundColor: Colors.white,
           body: SafeArea(
             child: _selectedNavIndex == 1
-                ? _buildMyReservedRooms(docs)
+                ? _buildInstructorSearchTab()
                 : _selectedNavIndex == 2
-                ? _buildRequestStatus(docs)
+                ? _buildMyReservedRooms(docs)
                 : _selectedNavIndex == 3
+                ? _buildRequestStatus(docs)
+                : _selectedNavIndex == 4
                 ? _buildInstructorProfile()
                 : _buildInstructorHome(docs),
           ),
@@ -884,8 +1106,8 @@ class _InstructorDashboardScreenState extends State<InstructorDashboardScreen> {
               backgroundColor: Colors.white,
               selectedItemColor: const Color(0xFF243EA8),
               unselectedItemColor: const Color(0xFF6B7280),
-              selectedFontSize: 12,
-              unselectedFontSize: 12,
+              selectedFontSize: 11,
+              unselectedFontSize: 11,
               selectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600),
               elevation: 0,
               items: const [
@@ -893,6 +1115,10 @@ class _InstructorDashboardScreenState extends State<InstructorDashboardScreen> {
                   icon: Icon(Icons.home_outlined),
                   activeIcon: Icon(Icons.home_rounded),
                   label: 'Home',
+                ),
+                BottomNavigationBarItem(
+                  icon: Icon(Icons.search_rounded),
+                  label: 'Search',
                 ),
                 BottomNavigationBarItem(
                   icon: Icon(Icons.meeting_room_outlined),

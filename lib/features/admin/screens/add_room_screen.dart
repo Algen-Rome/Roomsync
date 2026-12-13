@@ -17,7 +17,7 @@ class _AddRoomScreenState extends State<AddRoomScreen> {
   final _customEquipCtrl = TextEditingController();
 
   String _floor = '1st Floor';
-  String _status = 'Available';
+  final String _status = 'Available';
   bool _isSaving = false;
 
   final List<String> _floors = [
@@ -87,10 +87,8 @@ class _AddRoomScreenState extends State<AddRoomScreen> {
       'building': building,
       'floor': _floor,
       'seats': int.tryParse(_seatsCtrl.text.trim()) ?? 40,
-      'status': _status,
-      'note': _noteCtrl.text.trim().isEmpty
-          ? 'Available now'
-          : _noteCtrl.text.trim(),
+      'status': 'Available',
+      'note':'Available now',
       'equipment': _selectedEquipment.toList(),
     });
 
@@ -137,7 +135,12 @@ class _AddRoomScreenState extends State<AddRoomScreen> {
                 ],
               ),
               const SizedBox(height: 20),
-              _buildField('Room code', _codeCtrl, 'e.g., CL-1 or 201'),
+              _buildField(
+                'Room code',
+                _codeCtrl,
+                'e.g., CL-1 or 201',
+                uppercase: true,
+              ),
               const SizedBox(height: 14),
               _buildField('Room name', _nameCtrl, 'e.g., Computer Lab 1'),
               const SizedBox(height: 14),
@@ -153,15 +156,6 @@ class _AddRoomScreenState extends State<AddRoomScreen> {
                       (v) => setState(() => _floor = v!),
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _buildDropdownField(
-                      'Status',
-                      _status,
-                      _statuses,
-                      (v) => setState(() => _status = v!),
-                    ),
-                  ),
                 ],
               ),
               const SizedBox(height: 14),
@@ -170,12 +164,6 @@ class _AddRoomScreenState extends State<AddRoomScreen> {
                 _seatsCtrl,
                 '40',
                 keyboardType: TextInputType.number,
-              ),
-              const SizedBox(height: 14),
-              _buildField(
-                'Availability note',
-                _noteCtrl,
-                'e.g., Free until 3:00 PM',
               ),
               const SizedBox(height: 16),
               const Text(
@@ -301,6 +289,7 @@ class _AddRoomScreenState extends State<AddRoomScreen> {
     TextEditingController controller,
     String hint, {
     TextInputType keyboardType = TextInputType.text,
+    bool uppercase = false,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -313,6 +302,20 @@ class _AddRoomScreenState extends State<AddRoomScreen> {
         TextField(
           controller: controller,
           keyboardType: keyboardType,
+          textCapitalization: uppercase
+              ? TextCapitalization.characters
+              : TextCapitalization.none,
+          onChanged: uppercase
+              ? (value) {
+                  final upper = value.toUpperCase();
+                  if (value != upper) {
+                    controller.value = controller.value.copyWith(
+                      text: upper,
+                      selection: TextSelection.collapsed(offset: upper.length),
+                    );
+                  }
+                }
+              : null,
           decoration: InputDecoration(
             hintText: hint,
             hintStyle: const TextStyle(fontSize: 14, color: Color(0xFF6B7280)),
