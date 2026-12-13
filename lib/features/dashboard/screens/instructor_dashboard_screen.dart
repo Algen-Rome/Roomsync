@@ -5,6 +5,7 @@ import 'instructor_booking_screens.dart';
 import 'profile_sub_screens.dart';
 import 'profile_avatar.dart';
 import '../../auth/screens/login_screen.dart';
+import 'find_room_screen.dart';
 
 class InstructorDashboardScreen extends StatefulWidget {
   const InstructorDashboardScreen({super.key});
@@ -303,6 +304,36 @@ class _InstructorDashboardScreenState extends State<InstructorDashboardScreen> {
               child: const Text(
                 'Reserve a room',
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            height: 48,
+            child: OutlinedButton.icon(
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const FindRoomScreen(
+                      initialBuilding: 'All',
+                      initialFloor: 'All',
+                    ),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.tune_rounded, size: 18),
+              label: const Text(
+                'Find room by criteria',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+              ),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: const Color(0xFF243EA8),
+                side: const BorderSide(color: Color(0xFF243EA8)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
             ),
           ),
